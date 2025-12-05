@@ -1,0 +1,63 @@
+#tuner
+tuner_monitor: val_metric_acc_1
+tuner_n_trials: 25
+tuner_n_repeats: 5
+tuner_flag: False
+best_trial: 5
+best_trial_save_dir: best/
+
+#data
+dataset_args:
+  mat_path: data/Wiki_fea.mat                   #
+  topk: 10
+  train_ratio: 0.1
+  generative_adjs: False
+
+#model
+model_class_args:
+  module_path: models.model
+  class_name: MBGCN
+model_args:
+  min_cluster: 2
+  max_cluster: 10
+  gamma: 0.05
+  beta: 0.1
+  n_layer: 5
+  hid_dim: 96
+  top_k: 5
+  alpha: 0.02667389653448413
+lamda: 0.009791365921379004
+
+optimizer_class_args: #import
+  module_path: torch.optim
+  class_name: Adam
+optimizer_args:
+  lr: 0.001
+scheduler_class_args:
+  module_path: torch.optim.lr_scheduler
+  class_name: ReduceLROnPlateau
+scheduler_args:
+  mode: min
+  factor: 0.3
+  patience: 10
+  min_lr: 1.0e-8
+  verbose: False
+scheduler_monitor: val_loss
+
+
+
+#training
+seed: 42
+device: cuda
+epochs: 1500
+quiet: False
+dfcallback_args:
+  df_save_path: ./tables/Wiki_fea.csv
+tbwriter_args:
+  log_dir: ./logs/Wiki_fea
+earlystop_args:
+  checkpoint_dir: ./checkpoint/Wiki_fea
+  monitor: val_metric_acc_1
+  patience: 100
+  restore_best_weights: True
+  save_best_only: True
