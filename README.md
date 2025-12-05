@@ -22,7 +22,7 @@ it is necessary to execute the following command from the command line.
 The configuration file should be selected
 according to the specific dataset.
 ```shell
-python run.py run -cps config/NGs.yaml
+python run.py run -cps config/NGs.yaml -rt 5
 ```
 At the end of the run, the `temp_result/` directory will appear,
 and the results of the run are stored in the `conf.yaml` file (e.g., `temp_result/NGs/conf.yaml`).

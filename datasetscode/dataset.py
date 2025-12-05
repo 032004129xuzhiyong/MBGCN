@@ -14,28 +14,6 @@ import hdf5storage
 import math
 import random
 
-def homogeneous_degree(adjs, labels):
-	all_view_homo = []
-	for i in range(len(adjs)):
-		adj = adjs[i]
-		xs, ys = torch.where(adj)
-		total_edge_num = len(xs)
-		homo_edge_num = 0
-		for xi, yi in zip(xs, ys):
-			if labels[xi] == labels[yi]:
-				homo_edge_num += 1
-		all_view_homo.append(homo_edge_num / total_edge_num)
-	print('homogeneous', all_view_homo, np.mean(all_view_homo))
-
-def homogeneous_sparse(adj, labels):
-    xs, ys = adj.coalesce().indices()
-    total_edge_num = len(xs)
-    homo_edge_num = 0
-    for xi, yi in zip(xs, ys):
-        if labels[xi] == labels[yi]:
-            homo_edge_num += 1
-    view =  homo_edge_num / total_edge_num
-    print(f'homogeneous degree:{view}')
 
 def load_mat(mat_path, topk=10, train_ratio=0.1, generative_adjs=True):
     """
@@ -79,8 +57,7 @@ def load_mat(mat_path, topk=10, train_ratio=0.1, generative_adjs=True):
                 adjs.append(torch.from_numpy(mat['adj']))
             else:
                 temp_adj = get_adj_matrix(tempX, topk)
-                homogeneous_sparse(temp_adj, torch.from_numpy(labels).long())
-                #adjs.append(temp_adj.to_dense().float())
+                adjs.append(temp_adj.to_dense().float())
         n_feats.append(len(tempX[0]))
     train_bool, val_bool = generate_permutation(labels, train_ratio)
     labels = torch.from_numpy(labels).long()
@@ -90,88 +67,6 @@ def load_mat(mat_path, topk=10, train_ratio=0.1, generative_adjs=True):
     print(f'labels: {labels.shape} train_bool: {train_bool.sum()} val_bool: {val_bool.sum()}')
     return adjs, inputs, labels, train_bool, val_bool, n_view, n_node, n_feats, n_class
 
-
-
-def load_batch_mat(mat_path, topk=10, train_ratio=0.1, batch_size=4000, generative_adjs=True) :
-    print('=' * 15, 'Load data ', os.path.basename(mat_path), '=' * 15)
-    try:
-        mat = sio.loadmat(mat_path)
-        X = mat['X']
-        if X.shape[0] == 1:
-            X = X[0]  # [n_view,n_nodes,n_feature]
-        else:
-            X = X[:,0]
-        Y = np.squeeze(mat['Y']) - np.min(mat['Y'])  # [n_nodes]
-    except:
-        mat = hdf5storage.loadmat(mat_path)
-        X = mat['X'].T[0]
-        Y = np.squeeze(mat['Y']) - np.min(mat['Y'])
-
-    labels = Y
-    n_class = len(np.unique(labels))
-    n_view = X.shape[0]
-    n_node = X[0].shape[0]
-    # shuffle
-    data_idx = np.random.permutation(range(len(labels)))
-    labels = labels[data_idx]
-
-    if batch_size >= 200:
-        batch_num = n_node // batch_size
-    else:
-        batch_num = batch_size
-        z_batch_size = n_node//batch_num
-        d_batch_size = n_node/batch_num
-        if d_batch_size>z_batch_size:
-            batch_size = math.ceil(d_batch_size)
-            batch_num -= 1
-        else:
-            batch_size = z_batch_size
-
-    batch_list = []
-    n_feats = []
-    for i in range(batch_num):
-        inputs = []
-        adjs = []
-        for v in range(n_view):
-            tempX = X[v]
-            tempX = tempX[data_idx]
-            if sp.isspmatrix(tempX):
-                tempX = tempX.toarray()
-            par_tempX = tempX[batch_size * i : batch_size * (i + 1),:]
-            inputs.append(torch.from_numpy(par_tempX.astype(np.float32)).float())
-            adjs.append(get_adj_matrix(par_tempX, topk).to_dense().float())
-            if i==0:
-                n_feats.append(len(par_tempX[0]))
-
-        batch_labels = labels[batch_size * i : batch_size * (i + 1)]
-        batch_train_bool, batch_val_bool = generate_permutation(batch_labels, train_ratio)
-        batch_labels, batch_train_bool, batch_val_bool = torch.from_numpy(batch_labels), torch.from_numpy(batch_train_bool), torch.from_numpy(batch_val_bool)
-        print(f'labels: {batch_labels.shape} train_bool: {batch_train_bool.sum()} val_bool: {batch_val_bool.sum()}')
-        batch_list.append([(inputs,adjs),  [(batch_labels, batch_train_bool, batch_val_bool),torch.tensor(0.0,dtype=inputs[0].dtype)]])
-
-    n_feats_flag =True  if len(n_feats) == 0 else False
-    if batch_size * batch_num != n_node:
-        inputs = []
-        adjs = []
-        for v in range(n_view):
-            tempX = X[v]
-            tempX = tempX[data_idx]
-            if sp.isspmatrix(tempX):
-                tempX = tempX.toarray()
-            par_tempX = tempX[batch_size*batch_num:, :]
-            inputs.append(torch.from_numpy(par_tempX.astype(np.float32)).float())
-            adjs.append(get_adj_matrix(par_tempX, topk).to_dense().float())
-            if n_feats_flag:
-                n_feats.append(len(par_tempX[0]))
-        batch_labels = labels[batch_size*batch_num:]
-        batch_train_bool, batch_val_bool = generate_permutation(batch_labels, train_ratio)
-        batch_labels, batch_train_bool, batch_val_bool = torch.from_numpy(batch_labels), torch.from_numpy(batch_train_bool), torch.from_numpy(batch_val_bool)
-        print(f'labels: {batch_labels.shape} train_bool: {batch_train_bool.sum()} val_bool: {batch_val_bool.sum()}')
-        batch_list.append([(inputs,adjs),  [(batch_labels, batch_train_bool, batch_val_bool),torch.tensor(0.0,dtype=inputs[0].dtype)]])
-
-    print(f'n_view: {n_view} n_node: {n_node} n_feats: {n_feats} n_class: {n_class}')
-
-    return batch_list, n_view, n_node, n_feats, n_class
 
 
 def normalize(mx):
@@ -238,10 +133,3 @@ def generate_permutation(labels_list, ratio):
             train_bool[idx] = True
     val_bool = ~train_bool
     return train_bool, val_bool
-
-
-
-
-if __name__ == '__main__':
-    adjs, inputs, labels, train_bool, val_bool, n_view, n_node, n_feats, n_class = load_mat('../data/cora-Llama-3.2-1B.mat', topk=10)
-    homogeneous_degree(adjs, labels)
