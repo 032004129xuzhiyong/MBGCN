@@ -29,4 +29,13 @@ and the results of the run are stored in the `conf.yaml` file (e.g., `temp_resul
 
 ## Citation
 Cite our paper if you use this code in your own work:
-The BibTex entry is coming soon.
+```
+@article{xuMBGCNMultiviewBlockwise2025,
+  title = {{{MBGCN}}: {{Multi-view}} Block-Wise Graph Convolutional Networks on Large-Scale Graphs},
+  author = {Xu, Zhiyong and Chen, Yuhong and Zou, Ying and Du, Shide and Chen, Yan and Wang, Shiping},
+  year = 2025,
+  journal = {IEEE Transactions on Image Processing},
+  volume = {34},
+  pages = {8285--8300},
+}
+```
